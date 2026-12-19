@@ -1,0 +1,16 @@
+# Secrets: Strava credentials. Never commit.
+.env
+.env.*
+!.env.example
+!tools/.env.example
+
+# Unreleased segments. This repo is PUBLIC: anything committed is public.
+/drafts/
+
+# Build output and dependencies
+/dist/
+node_modules/
+
+# OS / editor
+.DS_Store
+*.swp

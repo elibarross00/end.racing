@@ -1,0 +1,21 @@
+{
+  "id": 999999999,
+  "resource_state": 3,
+  "name": "FAKE fixture segment (not real Strava data)",
+  "activity_type": "Ride",
+  "distance": 2154.7,
+  "average_grade": 0.1,
+  "city": "Toronto",
+  "private": false,
+  "effort_count": 12345,
+  "athlete_count": 678,
+  "star_count": 9,
+  "map": {
+    "id": "s999999999",
+    "polyline": "{aiiGbyvcNsDco@_Iwo@cG{m@",
+    "resource_state": 3
+  },
+  "athlete_segment_stats": {
+    "pr_elapsed_time": 300
+  }
+}

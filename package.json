@@ -1,0 +1,24 @@
+{
+  "name": "end-racing-site",
+  "private": true,
+  "description": "End Racing website: Toronto segment map (DG-09)",
+  "type": "module",
+  "engines": { "node": ">=21.7" },
+  "scripts": {
+    "vendor": "node scripts/vendor.js",
+    "style": "node scripts/build-style.js",
+    "build": "node scripts/build.js",
+    "check": "node scripts/check.js",
+    "serve": "node scripts/serve.js",
+    "segment": "node tools/strava-segment.js",
+    "prepare": "git config core.hooksPath .githooks || true"
+  },
+  "dependencies": {
+    "maplibre-gl": "6.23.0",
+    "pmtiles": "4.5.0"
+  },
+  "devDependencies": {
+    "@mapbox/polyline": "1.2.1",
+    "@protomaps/basemaps": "5.7.2"
+  }
+}

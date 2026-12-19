@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks commits that would leak drafts, secrets or upcoming segments (public repo).
+# Installed automatically by `npm install` (sets core.hooksPath=.githooks).
+exec node scripts/check.js --source
