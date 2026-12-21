@@ -9,6 +9,7 @@ Toronto cycling race series. This repo currently holds the **segment map** (card
 ```
 map/                 the map page (deployed)
   index.html, map.js, map.css
+  ascii.js           light grey ASCII texture over the base map
   race-time.js       open/closed logic (Toronto time)
   style.json         base map look. Edit in Maputnik
   assets/            fonts (Noto Sans, OFL), map icons, Powered by Strava logo
@@ -99,6 +100,7 @@ To refresh the base map (rarely needed), pick a current build from <https://maps
 ## Restyling (brand pass, after BR-03)
 
 - **Base map:** open `map/style.json` in [Maputnik](https://maplibre.org/maputnik/). Its paths are relative, so set the source to your local server's `pmtiles` URL while editing. `npm run style` regenerates the default and overwrites `style.json`.
+- **ASCII texture:** `map/ascii.js` redraws the base map as grey characters. Shades are the `--ascii-*` variables in `map/map.css`; character size (`DOT_PITCH`), the characters (`GLYPHS`) and road widths are at the top of `ascii.js`. While it's on, colours and line widths in `style.json` are ignored, but its layers, filters and label placement still apply. Add `?plain` to the address to see the map without it.
 - **Segments, banner and popup:** the colour variables at the top of `map/map.css`.
 
 ## Attribution

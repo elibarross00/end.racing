@@ -3,6 +3,7 @@
 // It never calls Strava. The only Strava traffic is the rider clicking the link out.
 import * as maplibregl from "./vendor/maplibre-gl.mjs";
 import { segmentStatus, formatRaceTime, nextDropLabel } from "./race-time.js";
+import { asciiStyle, asciiSupported, addAsciiTexture } from "./ascii.js";
 
 const TORONTO_CENTER = [-79.38, 43.7];
 // Slightly larger than the pmtiles extract bbox (-79.64,43.58,-79.11,43.86) so edges aren't cramped.
@@ -29,9 +30,16 @@ for (const src of Object.values(style.sources)) {
   if (src.url?.startsWith("pmtiles://")) src.url = "pmtiles://" + abs(src.url.slice("pmtiles://".length));
 }
 
+// Light grey ASCII texture (ascii.js). ?plain shows the untextured base map for comparison.
+const ascii = !params.has("plain") && asciiSupported();
+const asciiColors = Object.fromEntries(
+  ["paper", "highway", "road", "minor", "coast", "water", "park", "building", "label"]
+    .map((name) => [name, color(`--ascii-${name}`)]),
+);
+
 const map = new maplibregl.Map({
   container: "map",
-  style,
+  style: ascii ? asciiStyle(style, asciiColors) : style,
   center: TORONTO_CENTER,
   zoom: 11,
   minZoom: 9,
@@ -41,6 +49,7 @@ const map = new maplibregl.Map({
   dragRotate: false,
   pitchWithRotate: false,
 });
+if (ascii) map.on("style.load", () => addAsciiTexture(map, asciiColors));
 map.touchZoomRotate.disableRotation();
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
 map.addControl(

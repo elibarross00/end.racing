@@ -7,6 +7,16 @@
   --seg-open: #e4002b;     /* this week's segment */
   --seg-past: #2b2b2b;     /* past weeks */
   --seg-casing: #ffffff;
+  /* ASCII base map (ascii.js). Must be 6-digit hex. Kept light so the segments stand out. */
+  --ascii-paper: #fafafa;
+  --ascii-highway: #7d7d7d;
+  --ascii-road: #a8a8a8;
+  --ascii-minor: #cccccc;
+  --ascii-coast: #8f8f8f;
+  --ascii-water: #b4b4b4;
+  --ascii-park: #a3a3a3;
+  --ascii-building: #dcdcdc;
+  --ascii-label: #4a4a4a;
   --strava-orange: #fc5200; /* link colour required by Strava API Brand Guidelines */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --topbar-h: 48px;
