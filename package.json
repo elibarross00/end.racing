@@ -11,6 +11,8 @@
     "check": "node scripts/check.js",
     "serve": "node scripts/serve.js",
     "segment": "node tools/strava-segment.js",
+    "strava:setup": "node tools/strava-setup.js",
+    "preview": "node tools/preview.js",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {

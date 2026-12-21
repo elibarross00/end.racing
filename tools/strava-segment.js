@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Pulls ONE segment's line from Strava and writes it to drafts/<strava_id>.geojson.
-// Run by hand only:  node tools/strava-segment.js <strava_segment_id>
+// Run by hand only:  node tools/strava-segment.js <segment link or ID> [--yes]
 //
 // Hard rules (DG-09 brief, 4.1). Don't loosen these without checking with Elijah:
 //   - The only data call is GET /segments/{id}. (Plus the OAuth token refresh needed to make it.)
@@ -27,12 +27,14 @@ function die(msg) {
 }
 
 // --- args -------------------------------------------------------------------
-const id = process.argv[2];
-if (!/^\d+$/.test(id ?? "")) die("usage: node tools/strava-segment.js <strava_segment_id>  (digits only)");
+const input = process.argv[2] ?? "";
+const id = input.match(/^(?:https?:\/\/(?:www\.)?strava\.com\/segments\/)?(\d+)\/?$/)?.[1];
+if (!id) die("usage: npm run segment -- <Strava segment link or ID>, e.g. https://www.strava.com/segments/32615110");
+const skipPrompt = process.argv.includes("--yes");
 
 // --- credentials --------------------------------------------------------------
 async function getAccessToken() {
-  if (!existsSync(ENV_PATH)) die("no .env in the repo root. Copy tools/.env.example to .env and fill it in (see tools/README.md).");
+  if (!existsSync(ENV_PATH)) die("not connected to Strava yet. Run this once:  npm run strava:setup");
   process.loadEnvFile(ENV_PATH);
   const { STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, STRAVA_REFRESH_TOKEN } = process.env;
   for (const [k, v] of Object.entries({ STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, STRAVA_REFRESH_TOKEN })) {
@@ -116,12 +118,19 @@ console.log(`\n  ${name}`);
 console.log(`  ${feature.properties.length_km} km · ${coordinates.length} points · ${feature.properties.strava_url}\n`);
 
 const out = `${DRAFTS}${stravaId}.geojson`;
-const rl = createInterface({ input: process.stdin, output: process.stdout });
-const answer = (await rl.question(`Write ${out.slice(ROOT.length)}${existsSync(out) ? " (overwrites existing)" : ""}? [y/N] `)).trim();
-rl.close();
-if (!/^y(es)?$/i.test(answer)) {
-  console.log("Nothing written.");
-  process.exit(0);
+if (!skipPrompt) {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = (await rl.question(`Write ${out.slice(ROOT.length)}${existsSync(out) ? " (replaces the line, keeps your dates)" : ""}? [y/N] `)).trim();
+  rl.close();
+  if (!/^y(es)?$/i.test(answer)) {
+    console.log("Nothing written.");
+    process.exit(0);
+  }
+}
+// Pulling again refreshes the line but keeps anything you've already filled in.
+if (existsSync(out)) {
+  const old = JSON.parse(readFileSync(out, "utf8")).properties ?? {};
+  for (const k of ["id", "week", "opens", "closes"]) if (old[k]) feature.properties[k] = old[k];
 }
 
 mkdirSync(DRAFTS, { recursive: true });
