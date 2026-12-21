@@ -12,7 +12,7 @@ map/                 the map page (deployed)
   ascii.js           light grey ASCII texture over the base map
   race-time.js       open/closed logic (Toronto time)
   style.json         base map look. Edit in Maputnik
-  assets/            fonts (Noto Sans, OFL), map icons, Powered by Strava logo
+  assets/            font (Roboto Mono, OFL), map icons, Powered by Strava logo
 data/                (deployed)
   toronto.pmtiles    base map, Protomaps build 2026-12-19, zoom 0-14, ~20 MB
   segments.geojson   RELEASED segments only

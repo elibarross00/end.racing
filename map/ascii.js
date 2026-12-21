@@ -222,7 +222,7 @@ function drawGlyphs(pitch) {
   canvas.width = w * GLYPHS.length;
   canvas.height = h;
   const ctx = canvas.getContext("2d");
-  ctx.font = `${Math.round(h * 0.88)}px ui-monospace, Menlo, Consolas, "Roboto Mono", monospace`;
+  ctx.font = `${Math.round(h * 0.88)}px "Roboto Mono", ui-monospace, monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   GLYPHS.forEach((ch, i) => {

@@ -171,7 +171,7 @@ if (!sourceOnly) {
       if (mb > 95) fail("toronto.pmtiles is over 95 MB: GitHub rejects files over 100 MB. Lower --maxzoom.");
     }
     const total = files.reduce((n, f) => n + statSync(join(DIST, f)).size, 0) - (existsSync(pm) ? statSync(pm).size : 0);
-    console.log(`Site files excluding pmtiles: ${(total / 1e6).toFixed(2)} MB on disk (fonts load per glyph range on demand)`);
+    console.log(`Site files excluding pmtiles: ${(total / 1e6).toFixed(2)} MB on disk`);
   }
 }
 

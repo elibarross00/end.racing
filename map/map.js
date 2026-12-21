@@ -22,13 +22,20 @@ const abs = (rel) => new URL(rel, location.href).href;
 const protocol = new pmtiles.Protocol();
 maplibregl.addProtocol("pmtiles", protocol.tile);
 
+// Labels are drawn from the Roboto Mono web font (map.css), so have it ready before the map starts.
+// "ā" also pulls in the extended-Latin files. If a font fails to load, the map still works.
+const fontsReady = Promise.allSettled(["400", "500", "700", "italic 400"].map(
+  (face) => document.fonts.load(`${face} 16px "Roboto Mono"`, "Aā"),
+));
+
 const style = await (await fetch("style.json")).json();
 // style.json keeps paths relative to this page (Maputnik-friendly); MapLibre needs absolute URLs.
-style.glyphs = abs(style.glyphs).replace("%7Bfontstack%7D", "{fontstack}").replace("%7Brange%7D", "{range}");
 style.sprite = abs(style.sprite);
 for (const src of Object.values(style.sources)) {
   if (src.url?.startsWith("pmtiles://")) src.url = "pmtiles://" + abs(src.url.slice("pmtiles://".length));
 }
+
+await fontsReady;
 
 // Light grey ASCII texture (ascii.js). ?plain shows the untextured base map for comparison.
 const ascii = !params.has("plain") && asciiSupported();

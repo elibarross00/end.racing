@@ -10,7 +10,7 @@ import { layers, namedFlavor } from "@protomaps/basemaps";
 const style = {
   version: 8,
   name: "End Racing - base (placeholder, pre BR-03)",
-  glyphs: "assets/fonts/{fontstack}/{range}.pbf",
+  // No "glyphs": labels are drawn from the Roboto Mono web font declared in map.css.
   sprite: "assets/sprites/light",
   sources: {
     protomaps: {
@@ -23,5 +23,11 @@ const style = {
   layers: layers("protomaps", namedFlavor("light"), { lang: "en" }),
 };
 
-writeFileSync(new URL("../map/style.json", import.meta.url), JSON.stringify(style, null, 2) + "\n");
+// MapLibre reads weight and style from the first name; the second is the real font family.
+const json = JSON.stringify(style, (key, value) =>
+  Array.isArray(value) && value.length === 1 && /^Noto Sans /.test(value[0])
+    ? [value[0].replace("Noto Sans", "Roboto Mono"), "Roboto Mono"]
+    : value, 2);
+
+writeFileSync(new URL("../map/style.json", import.meta.url), json + "\n");
 console.log(`Wrote map/style.json (${style.layers.length} layers)`);
