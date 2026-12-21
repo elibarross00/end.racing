@@ -3,7 +3,7 @@
 // How it works: the base map's shapes are painted in flat "code" colours instead of real ones
 // (red = roads, green = water, blue = parks and buildings). A MapLibre custom layer sits right above
 // them, copies that picture, and redraws the whole screen as a grid of characters:
-//   roads, coastline, buildings -> braille dots, 2x4 per character cell (like MapSCII)
+//   roads, coastline, buildings -> small dots, 3x6 per character cell (braille-style, like MapSCII)
 //   water                       -> ~ near shore, then -, then . further out, with gaps
 //   parks                       -> " ^ * %
 // Labels and the race segments are drawn after it, so they stay crisp.
@@ -11,7 +11,8 @@
 // The grid is anchored to a point on the ground, so characters move with the map when it's dragged.
 // Colours are the --ascii-* variables at the top of map.css (6-digit hex). Sizes are just below.
 
-const DOT_PITCH = 4;             // css px between dots. A character cell is 2 x 4 dots.
+const DOT_PITCH = 2.8;           // css px between dots (rounded to whole screen pixels). Smaller = finer.
+const CELL = [3, 6];             // dots per character cell, across and down. Keep the second one even.
 const ANCHOR = [-79.38, 43.7];
 const LAYER_ID = "ascii-texture";
 
@@ -24,7 +25,7 @@ const zoomWidth = (...stops) => ["interpolate", ["exponential", 1.4], ["zoom"], 
 const ROADS = {
   highway: { color: "#ff0000", width: zoomWidth(9, 2.5, 11, 4, 14, 8, 18, 30) },
   major:   { color: "#c80000", width: zoomWidth(9, 1, 11, 3.8, 14, 6, 18, 24) },
-  minor:   { color: "#960000", width: zoomWidth(12, 0, 13, 2.5, 15, 4, 18, 16) },
+  minor:   { color: "#960000", width: zoomWidth(12, 0, 12.8, 3, 15, 4, 18, 16) },
   path:    { color: "#640000", width: zoomWidth(14, 0, 15, 2.5, 18, 5) },
 };
 
@@ -88,6 +89,7 @@ void main() {
 
 const FRAGMENT = `#version 300 es
 precision highp float;
+const ivec2 DOTS = ivec2(${CELL});
 uniform sampler2D u_scene, u_glyphs;
 uniform vec2 u_res;      // canvas size, device px
 uniform vec2 u_offset;   // where the grid starts, device px
@@ -117,21 +119,24 @@ bool shoreWithin(vec2 c, float r) {
 }
 
 void main() {
-  vec2 cellSize = vec2(2.0, 4.0) * u_pitch;
+  vec2 cellSize = vec2(DOTS) * u_pitch;
   vec2 p = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y) - u_offset;
   vec2 cell = floor(p / cellSize);
   vec2 local = p - cell * cellSize;
   vec2 corner = cell * cellSize + u_offset;
   vec2 id = mod(cell + u_first, 4096.0);
 
-  // What's under each of the 8 dots in this cell?
+  // What's under each dot in this cell?
   float road = 0.0, water = 0.0, park = 0.0;
-  for (int i = 0; i < 8; i++) {
-    vec3 s = scene(corner + (vec2(i % 2, i / 2) + 0.5) * u_pitch);
+  for (int i = 0; i < DOTS.x * DOTS.y; i++) {
+    vec3 s = scene(corner + (vec2(i % DOTS.x, i / DOTS.x) + 0.5) * u_pitch);
     road = max(road, s.r);
     water += step(0.5, s.g);
     park += step(0.75, s.b);
   }
+  float dots = float(DOTS.x * DOTS.y);
+  water /= dots;
+  park /= dots;
   vec2 dotIndex = floor(local / u_pitch);
   vec3 here = scene(corner + (dotIndex + 0.5) * u_pitch);
   float d = length(local - (dotIndex + 0.5) * u_pitch);
@@ -144,13 +149,16 @@ void main() {
   // Zoomed out, streets step back: parks and ravines cover them and they fade, leaving the
   // highways, green space and lake as the main shapes.
   float close = smoothstep(11.0, 13.0, u_zoom);
-  bool parkWins = close < 0.6 && park > 2.5 && road < 0.9;
+  bool parkWins = close < 0.6 && park > 0.35 && road < 0.9;
   ivec2 glyphPixel = ivec2(local);
 
   if (road > 0.25 && !parkWins) {
-    ink = road > 0.9 ? u_highway : road > 0.7 ? mix(u_minor, u_road, close) : u_minor;
+    // Toned dot by dot, so a main road keeps a clean edge where side streets meet it.
+    // Side streets start faint and firm up as you zoom in.
+    vec3 side = mix(mix(u_paper, u_minor, 0.65), u_minor, smoothstep(13.0, 15.0, u_zoom));
+    ink = here.r > 0.9 ? u_highway : here.r > 0.7 ? mix(u_minor, u_road, close) : side;
     amount = here.r > 0.25 ? dotShape : 0.0;
-  } else if (water > 7.5) {
+  } else if (water > 0.99) {
     ink = u_water;
     // Waves sit in half-height rows, so the lake is a woven surface rather than ruled lines.
     float rowH = cellSize.y * 0.5;
@@ -163,14 +171,15 @@ void main() {
     if (shoreWithin(mid, cellSize.y * 1.2)) glyph = 0;
     else if (shoreWithin(mid, cellSize.y * 3.0)) glyph = w > 0.45 ? 0 : 1;
     else glyph = w > 0.6 ? 0 : w > 0.45 ? 1 : w > 0.3 ? 2 : -1;
-  } else if (water > 0.5) {
+  } else if (water > 0.0) {
     ink = u_coast;
     amount = here.g > 0.5 ? dotShape : 0.0;
-  } else if (park > 2.5) {
+  } else if (park > 0.35) {
     ink = u_park;
     glyph = 3 + int(hash(id) * 4.0);
   } else if (here.b > 0.25) {
-    ink = u_building;
+    // Buildings only appear once there's room for them between the streets.
+    ink = mix(u_paper, u_building, smoothstep(14.0, 15.0, u_zoom));
     amount = dotShape;
   }
 
@@ -208,7 +217,7 @@ export function asciiSupported() {
 
 /** All the characters side by side, one cell each. */
 function drawGlyphs(pitch) {
-  const w = pitch * 2, h = pitch * 4;
+  const w = pitch * CELL[0], h = pitch * CELL[1];
   const canvas = document.createElement("canvas");
   canvas.width = w * GLYPHS.length;
   canvas.height = h;
@@ -284,7 +293,7 @@ export function addAsciiTexture(map, colors) {
       gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
 
       const anchor = map.project(ANCHOR);
-      const cell = [pitch * 2, pitch * 4];
+      const cell = CELL.map((n) => n * pitch);
       const origin = [Math.round(anchor.x * ratio), Math.round(anchor.y * ratio)];
       const first = origin.map((o, i) => -Math.floor(o / cell[i]));
       const mod = (n) => ((n % 4096) + 4096) % 4096;

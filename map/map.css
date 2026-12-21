@@ -10,8 +10,8 @@
   /* ASCII base map (ascii.js). Must be 6-digit hex. Kept light so the segments stand out. */
   --ascii-paper: #fafafa;
   --ascii-highway: #7d7d7d;
-  --ascii-road: #a8a8a8;
-  --ascii-minor: #cccccc;
+  --ascii-road: #9a9a9a;
+  --ascii-minor: #c4c4c4;
   --ascii-coast: #8f8f8f;
   --ascii-water: #b4b4b4;
   --ascii-park: #a3a3a3;
