@@ -6,6 +6,7 @@
 //   roads, coastline, buildings -> small dots, 3x6 per character cell (braille-style, like MapSCII)
 //   water                       -> ~ near shore, then -, then . further out, with gaps
 //   parks                       -> " ^ * %
+//   race segments               -> bigger dots in the segment colour (map.js paints them in SEGMENT_CODES)
 // Labels and the race segments are drawn after it, so they stay crisp.
 //
 // The grid is anchored to a point on the ground, so characters move with the map when it's dragged.
@@ -15,6 +16,9 @@ const DOT_PITCH = 2.8;           // css px between dots (rounded to whole screen
 const CELL = [3, 6];             // dots per character cell, across and down. Keep the second one even.
 const ANCHOR = [-79.38, 43.7];
 const LAYER_ID = "ascii-texture";
+
+// Flat colours map.js paints the segments in, under this layer. Each needs a black casing around it.
+export const SEGMENT_CODES = { open: "#ff00ff", past: "#ff00a0" };
 
 // Order matters: the shader refers to these by position.
 const GLYPHS = ["~", "-", ".", '"', "^", "*", "%"];
@@ -96,7 +100,7 @@ uniform vec2 u_offset;   // where the grid starts, device px
 uniform vec2 u_first;    // number of the first cell, counted from the anchor
 uniform float u_pitch;   // dot spacing, device px
 uniform float u_zoom;
-uniform vec3 u_paper, u_highway, u_road, u_minor, u_coast, u_water, u_park, u_building;
+uniform vec3 u_paper, u_highway, u_road, u_minor, u_coast, u_water, u_park, u_building, u_segOpen, u_segPast;
 out vec4 color;
 
 vec3 scene(vec2 p) { return texture(u_scene, vec2(p.x, u_res.y - p.y) / u_res).rgb; }
@@ -110,6 +114,12 @@ float swell(vec2 c) {
   vec2 q = c / vec2(9.0, 3.0), i = floor(q), f = fract(q);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+// Segment code colours: magenta (open) or a redder magenta (past), possibly faded by antialiasing.
+float segKind(vec3 s) {
+  if (s.r < 0.5 || s.g > 0.25) return 0.0;
+  float k = s.b / s.r;
+  return k > 0.85 ? 2.0 : k > 0.45 ? 1.0 : 0.0;
 }
 bool isLand(vec2 p) { vec3 s = scene(p); return s.g < 0.5 && s.r < 0.25; }
 bool shoreWithin(vec2 c, float r) {
@@ -127,10 +137,11 @@ void main() {
   vec2 id = mod(cell + u_first, 4096.0);
 
   // What's under each dot in this cell?
-  float road = 0.0, water = 0.0, park = 0.0;
+  float road = 0.0, water = 0.0, park = 0.0, seg = 0.0;
   for (int i = 0; i < DOTS.x * DOTS.y; i++) {
     vec3 s = scene(corner + (vec2(i % DOTS.x, i / DOTS.x) + 0.5) * u_pitch);
-    road = max(road, s.r);
+    seg = max(seg, segKind(s));
+    road = max(road, s.b > 0.3 ? 0.0 : s.r);
     water += step(0.5, s.g);
     park += step(0.75, s.b);
   }
@@ -152,7 +163,15 @@ void main() {
   bool parkWins = close < 0.6 && park > 0.35 && road < 0.9;
   ivec2 glyphPixel = ivec2(local);
 
-  if (road > 0.25 && !parkWins) {
+  if (seg > 0.0) {
+    // Race segment: the same dot grid as the roads, in the segment colour, over a light wash of it.
+    float kind = segKind(here);
+    ink = seg > 1.5 ? u_segOpen : u_segPast;
+    float big = 1.0 - smoothstep(u_pitch * 0.4 - 0.5, u_pitch * 0.4 + 0.5, d);
+    float wash = segKind(scene(gl_FragCoord.xy * vec2(1, -1) + vec2(0, u_res.y))) > 0.0 ? 0.12 : 0.0;
+    amount = kind > 0.0 ? big : 0.0;
+    amount = max(amount, wash * (seg > 1.5 ? 1.0 : 0.5));
+  } else if (road > 0.25 && !parkWins) {
     // Toned dot by dot, so a main road keeps a clean edge where side streets meet it.
     // Side streets start faint and firm up as you zoom in.
     vec3 side = mix(mix(u_paper, u_minor, 0.65), u_minor, smoothstep(13.0, 15.0, u_zoom));
@@ -307,7 +326,7 @@ export function addAsciiTexture(map, colors) {
       gl.uniform2f(uniforms.u_first, mod(first[0]), mod(first[1]));
       gl.uniform1f(uniforms.u_pitch, pitch);
       gl.uniform1f(uniforms.u_zoom, map.getZoom());
-      for (const name of ["paper", "highway", "road", "minor", "coast", "water", "park", "building"]) {
+      for (const name of ["paper", "highway", "road", "minor", "coast", "water", "park", "building", "segOpen", "segPast"]) {
         gl.uniform3fv(uniforms[`u_${name}`], rgb(colors[name]));
       }
       gl.disable(gl.BLEND);

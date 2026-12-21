@@ -3,7 +3,7 @@
 // It never calls Strava. The only Strava traffic is the rider clicking the link out.
 import * as maplibregl from "./vendor/maplibre-gl.mjs";
 import { segmentStatus, formatRaceTime, nextDropLabel } from "./race-time.js";
-import { asciiStyle, asciiSupported, addAsciiTexture } from "./ascii.js";
+import { asciiStyle, asciiSupported, addAsciiTexture, SEGMENT_CODES } from "./ascii.js";
 
 const TORONTO_CENTER = [-79.38, 43.7];
 // Slightly larger than the pmtiles extract bbox (-79.64,43.58,-79.11,43.86) so edges aren't cramped.
@@ -43,6 +43,8 @@ const asciiColors = Object.fromEntries(
   ["paper", "highway", "road", "minor", "coast", "water", "park", "building", "label"]
     .map((name) => [name, color(`--ascii-${name}`)]),
 );
+asciiColors.segOpen = color("--seg-open");
+asciiColors.segPast = color("--seg-past");
 
 const map = new maplibregl.Map({
   container: "map",
@@ -88,27 +90,51 @@ const isOpen = ["==", ["get", "status"], "open"];
 map.on("load", () => {
   map.addSource("segments", { type: "geojson", data: withStatus(), attribution: "Segments: Powered by Strava" });
 
-  // White casing under every segment so lines read on any base colour.
+  // With the ASCII texture on, the segments are painted in code colours under it and come out as
+  // dots (ascii.js). The black casing clears the map around them. Without it, a plain solid line.
+  const under = ascii ? "ascii-texture" : undefined;
+  // Casing under every segment so lines read on any base colour.
   map.addLayer({
     id: "segments-casing",
     type: "line",
     source: "segments",
     layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["case", isOpen, 1, 0] },
     paint: {
-      "line-color": color("--seg-casing"),
-      "line-width": ["interpolate", ["linear"], ["zoom"], 10, ["case", isOpen, 7, 5], 16, ["case", isOpen, 14, 10]],
+      "line-color": ascii ? "#000000" : color("--seg-casing"),
+      "line-width": ["interpolate", ["linear"], ["zoom"], 10, ["case", isOpen, 12, 6], 13, ["case", isOpen, 15, 8], 16, ["case", isOpen, 20, 10]],
     },
-  });
+  }, under);
   map.addLayer({
     id: "segments-line",
     type: "line",
     source: "segments",
     layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["case", isOpen, 1, 0] },
     paint: {
-      "line-color": ["case", isOpen, color("--seg-open"), color("--seg-past")],
-      "line-opacity": ["case", isOpen, 1, 0.65],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 10, ["case", isOpen, 4.5, 2.5], 16, ["case", isOpen, 9, 6]],
+      "line-color": ascii ? ["case", isOpen, SEGMENT_CODES.open, SEGMENT_CODES.past] : ["case", isOpen, color("--seg-open"), color("--seg-past")],
+      "line-opacity": ascii ? 1 : ["case", isOpen, 1, 0.65],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 10, ["case", isOpen, 8, 3.5], 13, ["case", isOpen, 10, 4], 16, ["case", isOpen, 14, 6]],
     },
+  }, under);
+  // Which way to ride: ">" marks along the open segment. Coordinates run start to finish.
+  map.addLayer({
+    id: "segments-direction",
+    type: "symbol",
+    source: "segments",
+    filter: isOpen,
+    minzoom: 12.5,
+    layout: {
+      "symbol-placement": "line",
+      "symbol-spacing": 56,
+      "text-field": ">",
+      "text-font": ["Roboto Mono Bold", "Roboto Mono"],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 11, 16, 18],
+      "text-offset": [0, -0.11], // ">" sits low in the font; this centres it
+      "text-keep-upright": false,
+      "text-allow-overlap": true,
+      "text-ignore-placement": true,
+      "text-padding": 0,
+    },
+    paint: { "text-color": color("--paper") },
   });
   // Invisible fat line: makes thin segments easy to tap on a phone.
   map.addLayer({
@@ -129,6 +155,8 @@ map.on("load", () => {
     });
   }
 
+  renderEnds();
+  map.on("zoom", placeEnds);
   renderStatus();
   // Flip open -> closed at Saturday 11:59 PM without a reload.
   setInterval(refresh, 60_000);
@@ -137,7 +165,56 @@ map.on("load", () => {
 
 function refresh() {
   map.getSource("segments")?.setData(withStatus());
+  renderEnds();
   renderStatus();
+}
+
+// --- start and finish markers ----------------------------------------------
+// Open segments only. Labels sit away from the line, and hide when zoomed out (see .seg-end in map.css).
+let ends = [];
+
+function endMarker(kind, label, lngLat) {
+  const node = el("div", { class: `seg-end ${kind}` }, el("span", { class: "node" }), el("span", { class: "tag" }, label));
+  return { node, lngLat, marker: new maplibregl.Marker({ element: node }).setLngLat(lngLat).addTo(map) };
+}
+
+function renderEnds() {
+  for (const { all } of ends) for (const e of all) e.marker.remove();
+  ends = withStatus().features.filter((f) => f.properties.status === "open").map((f) => {
+    const line = f.geometry.coordinates;
+    const [first, last] = [line[0], line.at(-1)];
+    const gap = new maplibregl.LngLat(...first).distanceTo(new maplibregl.LngLat(...last));
+    if (gap < 25) return { line, all: [endMarker("start finish", "START / END", first)] };
+    return { line, all: [endMarker("start", "START", first), endMarker("finish", "END", last)] };
+  });
+  placeEnds();
+}
+
+/** Puts each label on the side the line isn't: behind the start, beyond the finish. */
+function placeEnds() {
+  const zoom = map.getZoom();
+  for (const { line, all } of ends) {
+    const px = line.map((c) => map.project(c));
+    // Average x of the nearest stretch of line, compared with the end itself.
+    const lineIsRight = (from, step) => {
+      let sum = 0, n = 0;
+      for (let i = from; px[i] && Math.hypot(px[i].x - px[from].x, px[i].y - px[from].y) < 90; i += step) { sum += px[i].x; n++; }
+      const next = px[from + step * n];
+      if (next) { sum += next.x; n++; }
+      return sum / n > px[from].x;
+    };
+    const left = [lineIsRight(0, 1), lineIsRight(px.length - 1, -1)];
+    const [a, b] = [px[0], px.at(-1)];
+    // Start and finish close together: one label each side.
+    if (all.length === 2 && left[0] === left[1] && Math.abs(a.y - b.y) < 28 && Math.abs(a.x - b.x) < 100) {
+      left[0] = a.x <= b.x;
+      left[1] = !left[0];
+    }
+    all.forEach((e, i) => {
+      e.node.classList.toggle("left", left[i]);
+      e.node.classList.toggle("small", zoom < 12);
+    });
+  }
 }
 
 // --- popup ----------------------------------------------------------------
@@ -171,9 +248,9 @@ function stravaAttribution() {
     el("img", { src: "assets/strava/powered-by-strava-orange.svg", alt: "Powered by Strava", width: "138", height: "14" }));
 }
 
-function openPopup(feature, lngLat) {
+function openPopup(feature, lngLat, options = {}) {
   popup?.remove();
-  popup = new maplibregl.Popup({ maxWidth: "280px", focusAfterOpen: false })
+  popup = new maplibregl.Popup({ maxWidth: "280px", focusAfterOpen: false, ...options })
     .setLngLat(lngLat)
     .setDOMContent(popupContent(feature.properties))
     .addTo(map);
@@ -194,9 +271,17 @@ function renderStatus() {
     statusEl.onclick = () => {
       const coords = open.geometry.coordinates;
       const bounds = coords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
-      map.fitBounds(bounds, { padding: { top: 110, bottom: 60, left: 40, right: 40 }, maxZoom: 15 });
-      const mid = coords[Math.floor(coords.length / 2)];
-      map.once("moveend", () => openPopup(open, { lng: mid[0], lat: mid[1] }));
+      const { clientWidth, clientHeight } = map.getCanvas();
+      const side = Math.min(110, clientWidth * 0.23); // room for the START / FINISH labels
+      const bottom = Math.min(240, clientHeight * 0.4); // room for the popup, which hangs below the segment
+      map.fitBounds(bounds, { padding: { top: Math.min(120, clientHeight * 0.3), bottom, left: side, right: side }, maxZoom: 15 });
+      const south = coords.reduce((a, c) => (c[1] < a[1] ? c : a));
+      map.once("moveend", () => {
+        // Keep the popup on screen when that point is near the left or right edge.
+        const { x } = map.project(south);
+        const anchor = x < 150 ? "top-left" : x > clientWidth - 150 ? "top-right" : "top";
+        openPopup(open, { lng: south[0], lat: south[1] }, { anchor, offset: 14 });
+      });
     };
   } else {
     statusEl.dataset.state = "none";

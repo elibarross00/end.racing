@@ -101,7 +101,7 @@ To refresh the base map (rarely needed), pick a current build from <https://maps
 
 - **Base map:** open `map/style.json` in [Maputnik](https://maplibre.org/maputnik/). Its paths are relative, so set the source to your local server's `pmtiles` URL while editing. `npm run style` regenerates the default and overwrites `style.json`.
 - **ASCII texture:** `map/ascii.js` redraws the base map as grey characters. Shades are the `--ascii-*` variables in `map/map.css`; character size (`DOT_PITCH`), the characters (`GLYPHS`) and road widths are at the top of `ascii.js`. While it's on, colours and line widths in `style.json` are ignored, but its layers, filters and label placement still apply. Add `?plain` to the address to see the map without it.
-- **Segments, banner and popup:** the colour variables at the top of `map/map.css`.
+- **Segments, banner, start/finish markers and popup:** the colour variables at the top of `map/map.css`. Marker shapes are the `.seg-end` rules there; the END marker is `map/assets/end-logo.png`. With the ASCII texture on, segments are drawn as dots by `ascii.js`. Direction arrows and line widths are in `map/map.js`. Coordinates must run from start to finish, because the arrows and markers follow that order.
 
 ## Attribution
 

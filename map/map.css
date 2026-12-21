@@ -14,8 +14,8 @@
   --ink: #111;
   --paper: #fff;
   --muted: #6b6b6b;
-  --seg-open: #e4002b;     /* this week's segment */
-  --seg-past: #2b2b2b;     /* past weeks */
+  --seg-open: #00376d;     /* this week's segment: End Racing navy, from the logo */
+  --seg-past: #3a3a3a;     /* past weeks */
   --seg-casing: #ffffff;
   /* ASCII base map (ascii.js). Must be 6-digit hex. Kept light so the segments stand out. */
   --ascii-paper: #fafafa;
@@ -69,7 +69,31 @@ body { font-family: var(--font); color: var(--ink); background: var(--paper); }
 /* Map credits */
 .maplibregl-map { font-family: var(--font); }
 
+/* Start and finish markers. Clicks pass through to the segment underneath. */
+.seg-end { pointer-events: none; width: 18px; height: 18px; z-index: 1; }
+.seg-end .node {
+  position: absolute; inset: 0; background: var(--paper);
+  border: 4px solid var(--ink); border-radius: 50%; outline: 2px solid var(--paper);
+}
+/* Finish: the End Racing "e". */
+.seg-end.finish { width: 30px; height: 30px; }
+.seg-end.finish .node { border: 0; background: url("assets/end-logo.png") center / contain no-repeat; }
+.seg-end.finish .tag { background: var(--seg-open); }
+.seg-end .tag {
+  position: absolute; top: 50%; left: calc(100% + 7px); transform: translateY(-50%);
+  padding: 3px 7px; background: var(--ink); color: var(--paper); outline: 2px solid var(--paper);
+  font: 700 12px/1.2 var(--font); letter-spacing: .08em; white-space: nowrap;
+}
+.seg-end.left .tag { left: auto; right: calc(100% + 7px); }
+/* A loop has one label, centred above. */
+.seg-end.start.finish .tag { inset: auto auto calc(100% + 7px) 50%; transform: translateX(-50%); }
+.seg-end.small { width: 10px; height: 10px; }
+.seg-end.small .node { border-width: 2px; }
+.seg-end.small.finish { width: 16px; height: 16px; }
+.seg-end.small .tag { display: none; }
+
 /* Popup */
+.maplibregl-popup { z-index: 3; }
 .maplibregl-popup-content { border-radius: 0; padding: 14px 16px 12px; font-family: var(--font); }
 .seg-popup { min-width: 200px; max-width: 260px; }
 .seg-popup h2 { margin: 0 0 4px; font-size: 16px; line-height: 1.25; }
