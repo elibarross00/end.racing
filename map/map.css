@@ -14,7 +14,7 @@
   --ink: #111;
   --paper: #fff;
   --seg-open: #00376d;     /* this week's segment: End Racing navy, from the logo */
-  --seg-past: #3a3a3a;     /* past weeks */
+  --seg-past: #7ea6cf;     /* past weeks: the same blue, faded, so the city slowly fills in */
   --seg-casing: #ffffff;
   /* ASCII base map (ascii.js). Must be 6-digit hex. Kept light so the segments stand out. */
   --ascii-paper: #fafafa;
