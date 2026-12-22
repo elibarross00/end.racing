@@ -1,0 +1,94 @@
+/* Everything laid over the map: film frame, nav, city title and the ball.
+   Sizes come from the mockup, where the short side of the screen was 670px. "cqmin" is 1% of the
+   short side of #stage, so 1px in the mockup is 0.149cqmin and it all scales with the screen. */
+:root {
+  --navy: #00376d;
+  --cream: #efebdf;
+}
+
+body { background: #000; }
+#stage {
+  position: fixed; container-type: size; overflow: hidden;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+
+  /* --k: one mockup pixel for the nav, kept readable on small screens. */
+  --k-min: 1px;
+}
+#stage > * { --m: 0.149cqmin; --k: clamp(var(--k-min), var(--m), 1.7px); }
+@media (pointer: coarse) { #stage { --k-min: 0.8px; } }
+
+/* --- film frame -----------------------------------------------------------
+   The image is 1004 x 1413. It's cut into corners and sides (border-image): the corners hold the
+   notches and lettering and always keep their shape; only the plain long sides stretch.
+   One image pixel is the short side / 1004. Landscape uses a copy rotated a quarter turn. */
+.frame {
+  position: absolute; inset: 0; pointer-events: none;
+  --f: calc(100cqmin / 1004);
+  border: 0 solid transparent;
+  border-image: url("assets/ui/frame-portrait.webp") 240 144 40 860 /
+    calc(240 * var(--f)) calc(144 * var(--f)) calc(40 * var(--f)) calc(860 * var(--f)) stretch;
+}
+@container (orientation: landscape) {
+  .frame {
+    border-image: url("assets/ui/frame-landscape.webp") 144 40 860 240 /
+      calc(144 * var(--f)) calc(40 * var(--f)) calc(860 * var(--f)) calc(240 * var(--f)) stretch;
+  }
+}
+
+/* --- navigation: a circle in the top left corner --------------------------- */
+.nav { position: absolute; inset: 0 auto auto 0; font: 700 calc(14 * var(--k))/1 var(--font); }
+.nav::before {
+  content: ""; position: absolute; border-radius: 50%; background: var(--navy);
+  width: calc(300 * var(--k)); height: calc(300 * var(--k));
+  left: calc(-129 * var(--k)); top: calc(-197 * var(--k));
+}
+.nav ul { position: relative; margin: 0; padding: calc(12 * var(--k)) 0 0 calc(25 * var(--k)); list-style: none; }
+.nav li { width: max-content; }
+.nav a {
+  /* Padding makes the whole row clickable; the highlight only fills the text box inside it. */
+  display: block; padding: calc(2.5 * var(--k)) 0; line-height: 1.22;
+  color: var(--navy); background: var(--cream) content-box; text-decoration: none;
+}
+/* Colours flip instantly, like picking an item in a game menu: no transition on purpose. */
+.nav a:active, .nav a:focus-visible { color: var(--cream); background-color: var(--navy); }
+.nav a:focus-visible { outline: 2px solid var(--cream); outline-offset: -1px; }
+/* Touch screens: a little more room between rows, for fingers. */
+@media (pointer: coarse) {
+  .nav::before { top: calc(-190 * var(--k)); }
+  .nav ul { padding-top: calc(9 * var(--k)); }
+  .nav a { padding-block: calc(4.1 * var(--k)); }
+}
+@media (hover: hover) { .nav a:hover { color: var(--cream); background-color: var(--navy); } }
+
+/* --- city title ------------------------------------------------------------ */
+.city {
+  position: absolute; top: calc(28 * var(--c)); left: 50%; transform: translateX(-50%);
+  --c: clamp(0.7px, var(--m), 1.7px);
+  display: flex; flex-direction: column; align-items: center; gap: calc(6 * var(--c));
+  pointer-events: none;
+}
+.city h1 {
+  margin: 0 -0.6em 0 0; /* cancels the gap after the last letter, so it centres */
+  color: var(--navy); font: 700 calc(30 * var(--c))/1.2 var(--font); letter-spacing: .6em;
+}
+.city img { display: block; width: calc(55 * var(--c)); height: auto; }
+/* Upright phones: still centred, but smaller and a little lower, so it clears the nav ball. */
+@container (orientation: portrait) {
+  .city { --c: clamp(0.4px, 0.207cqw - 0.133px, 1.25px); top: 43px; }
+  .city h1 { letter-spacing: .5em; margin-right: -0.5em; }
+}
+
+/* --- the ball on the right edge (scroller placeholder) --------------------- */
+.ball {
+  position: absolute; border-radius: 50%; background: var(--navy); pointer-events: none;
+  width: calc(349 * var(--m)); height: calc(349 * var(--m));
+  right: calc(-236 * var(--m)); top: 49.3%; transform: translateY(-50%);
+}
+
+/* --- map buttons and credits: moved inside the frame ----------------------- */
+/* Touch screens pinch to zoom, so only the locate button stays. It would run into the ball otherwise. */
+@media (pointer: coarse) { #stage .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) { display: none; } }
+#stage .maplibregl-ctrl-bottom-right { right: 3cqmin; bottom: 2cqmin; }
+@container (orientation: portrait) {
+  #stage .maplibregl-ctrl-bottom-right { right: 2.8cqmin; bottom: 3cqmin; }
+}

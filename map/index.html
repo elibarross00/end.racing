@@ -7,12 +7,35 @@
   <meta name="description" content="Every End Racing segment released so far, on a map of Toronto.">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
   <link rel="stylesheet" href="map.css">
+  <link rel="stylesheet" href="ui.css">
   <!-- pmtiles is loaded as a classic script (global `pmtiles`); its ESM build has a bare import. -->
   <script src="vendor/pmtiles.js"></script>
   <script type="module" src="map.js"></script>
 </head>
 <body>
-  <main id="map" aria-label="Map of Toronto showing End Racing segments"></main>
+  <div id="stage">
+    <main id="map" aria-label="Map of Toronto showing End Racing segments"></main>
+
+    <!-- Placeholder: the scroller goes here. -->
+    <div class="ball" id="scroller" aria-hidden="true"></div>
+
+    <div class="frame" aria-hidden="true"></div>
+
+    <header class="city">
+      <h1>toronto</h1>
+      <img src="assets/ui/flag-canada.webp" alt="Canada" width="336" height="166">
+    </header>
+
+    <nav class="nav" aria-label="Main">
+      <ul>
+        <!-- TODO: point the "#" links at their pages once those exist. -->
+        <li><a href="#rules">rules</a></li>
+        <li><a href="#registration">registration</a></li>
+        <li><a href="../">end.racing</a></li>
+        <li><a href="#log-time">Log Time</a></li>
+      </ul>
+    </nav>
+  </div>
 
   <noscript><p class="noscript">The segment map needs JavaScript.</p></noscript>
 </body>

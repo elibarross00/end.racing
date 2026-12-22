@@ -33,7 +33,7 @@
 html, body { margin: 0; height: 100%; }
 body { font-family: var(--font); color: var(--ink); background: var(--paper); }
 
-#map { position: fixed; inset: 0; }
+#map { position: absolute; inset: 0; }
 
 /* Map credits */
 .maplibregl-map { font-family: var(--font); }

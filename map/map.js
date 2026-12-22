@@ -7,8 +7,8 @@ import { asciiStyle, asciiSupported, addAsciiTexture, SEGMENT_CODES } from "./as
 import { startRiders } from "./riders.js";
 
 const TORONTO_CENTER = [-79.38, 43.7];
-// Slightly larger than the pmtiles extract bbox (-79.64,43.58,-79.11,43.86) so edges aren't cramped.
-const MAX_BOUNDS = [[-79.8, 43.5], [-78.95, 43.94]];
+// The pmtiles extract bbox. Any larger and very wide screens show a blank strip where the data ends.
+const MAX_BOUNDS = [[-79.64, 43.58], [-79.11, 43.86]];
 
 // Testing aid: ?now=2026-12-20T10:00:00-05:00 pretends it's that time. Display only.
 const params = new URLSearchParams(location.search);
@@ -228,8 +228,17 @@ function zoomTo(segment) {
   const coords = segment.geometry.coordinates;
   const bounds = coords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
   const { clientWidth, clientHeight } = map.getCanvas();
-  const x = Math.min(110, clientWidth * 0.23), y = Math.min(80, clientHeight * 0.2); // room for the START / END labels
-  map.fitBounds(bounds, { padding: { top: y, bottom: y, left: x, right: x }, maxZoom: 15.5 });
+  // Keep the segment and its START / END labels clear of the nav, the frame and the ball.
+  const short = Math.min(clientWidth, clientHeight);
+  map.fitBounds(bounds, {
+    padding: {
+      top: Math.min(150, clientHeight * 0.25),
+      bottom: Math.min(80, clientHeight * 0.2),
+      left: Math.min(short * 0.03 + 90, clientWidth * 0.25),
+      right: Math.min(short * 0.17 + 95, clientWidth * 0.35),
+    },
+    maxZoom: 15.5,
+  });
 }
 
 function el(tag, attrs = {}, ...children) {
