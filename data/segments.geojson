@@ -1,45 +1,4 @@
 {
   "type": "FeatureCollection",
-  "features": [
-    {
-      "type": "Feature",
-      "properties": {
-        "id": "seg-00a-FAKE",
-        "strava_id": 0,
-        "name": "FAKE TEST SEGMENT A (remove before launch)",
-        "length_km": 1.1,
-        "week": 0,
-        "opens": "2026-11-29T23:59:00-05:00",
-        "closes": "2026-12-05T23:59:00-05:00",
-        "strava_url": "https://www.strava.com/segments/0"
-      },
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [-79.3626, 43.6902], [-79.3648, 43.6921], [-79.3672, 43.6944],
-          [-79.3689, 43.6966], [-79.3701, 43.6988]
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": "seg-00b-FAKE",
-        "strava_id": 0,
-        "name": "FAKE TEST SEGMENT B (remove before launch)",
-        "length_km": 3.3,
-        "week": 1,
-        "opens": "2026-12-13T23:59:00-05:00",
-        "closes": "2026-12-19T23:59:00-05:00",
-        "strava_url": "https://www.strava.com/segments/0"
-      },
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [-79.4205, 43.6331], [-79.4128, 43.6340], [-79.4050, 43.6356],
-          [-79.3975, 43.6369], [-79.3900, 43.6381], [-79.3812, 43.6398]
-        ]
-      }
-    }
-  ]
+  "features": []
 }
