@@ -26,6 +26,6 @@ writeFileSync(TEMP, JSON.stringify({ type: "FeatureCollection", features: [draft
 process.on("exit", () => rmSync(TEMP, { force: true }));
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(0));
 
-console.log("\nOpen the address below, then click the banner to jump to the segment. Ctrl+C stops it.");
+console.log("\nOpen the address below, then click the navy line to zoom to the segment. Ctrl+C stops it.");
 process.env.SEGMENTS_FILE = TEMP;
 await import("../scripts/serve.js");

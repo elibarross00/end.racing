@@ -117,7 +117,8 @@ float swell(vec2 c) {
 }
 // Segment code colours: magenta (open) or a redder magenta (past), possibly faded by antialiasing.
 float segKind(vec3 s) {
-  if (s.r < 0.5 || s.g > 0.25) return 0.0;
+  // Where a red road blends into a blue park, red + blue stays at 1 or less. Segments go above it.
+  if (s.r < 0.5 || s.g > 0.25 || s.r + s.b < 1.12) return 0.0;
   float k = s.b / s.r;
   return k > 0.85 ? 2.0 : k > 0.45 ? 1.0 : 0.0;
 }
@@ -141,7 +142,7 @@ void main() {
   for (int i = 0; i < DOTS.x * DOTS.y; i++) {
     vec3 s = scene(corner + (vec2(i % DOTS.x, i / DOTS.x) + 0.5) * u_pitch);
     seg = max(seg, segKind(s));
-    road = max(road, s.b > 0.3 ? 0.0 : s.r);
+    road = max(road, segKind(s) > 0.0 ? 0.0 : s.r);
     water += step(0.5, s.g);
     park += step(0.75, s.b);
   }
@@ -167,8 +168,8 @@ void main() {
     // Race segment: the same dot grid as the roads, in the segment colour, over a light wash of it.
     float kind = segKind(here);
     ink = seg > 1.5 ? u_segOpen : u_segPast;
-    float big = 1.0 - smoothstep(u_pitch * 0.4 - 0.5, u_pitch * 0.4 + 0.5, d);
-    float wash = segKind(scene(gl_FragCoord.xy * vec2(1, -1) + vec2(0, u_res.y))) > 0.0 ? 0.12 : 0.0;
+    float big = 1.0 - smoothstep(u_pitch * 0.5 - 0.5, u_pitch * 0.5 + 0.5, d);
+    float wash = segKind(scene(gl_FragCoord.xy * vec2(1, -1) + vec2(0, u_res.y))) > 0.0 ? 0.45 : 0.0;
     amount = kind > 0.0 ? big : 0.0;
     amount = max(amount, wash * (seg > 1.5 ? 1.0 : 0.5));
   } else if (road > 0.25 && !parkWins) {

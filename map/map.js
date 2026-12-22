@@ -1,9 +1,10 @@
 // End Racing segment map (DG-09).
 // Static only: reads style.json, ../data/toronto.pmtiles and ../data/segments.geojson.
-// It never calls Strava. The only Strava traffic is the rider clicking the link out.
+// It never calls Strava.
 import * as maplibregl from "./vendor/maplibre-gl.mjs";
-import { segmentStatus, formatRaceTime, nextDropLabel } from "./race-time.js";
+import { segmentStatus } from "./race-time.js";
 import { asciiStyle, asciiSupported, addAsciiTexture, SEGMENT_CODES } from "./ascii.js";
+import { startRiders } from "./riders.js";
 
 const TORONTO_CENTER = [-79.38, 43.7];
 // Slightly larger than the pmtiles extract bbox (-79.64,43.58,-79.11,43.86) so edges aren't cramped.
@@ -101,7 +102,7 @@ map.on("load", () => {
     layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["case", isOpen, 1, 0] },
     paint: {
       "line-color": ascii ? "#000000" : color("--seg-casing"),
-      "line-width": ["interpolate", ["linear"], ["zoom"], 10, ["case", isOpen, 12, 6], 13, ["case", isOpen, 15, 8], 16, ["case", isOpen, 20, 10]],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 10, ["case", isOpen, 9, 6], 13, ["case", isOpen, 11, 7], 16, ["case", isOpen, 14, 9]],
     },
   }, under);
   map.addLayer({
@@ -112,7 +113,7 @@ map.on("load", () => {
     paint: {
       "line-color": ascii ? ["case", isOpen, SEGMENT_CODES.open, SEGMENT_CODES.past] : ["case", isOpen, color("--seg-open"), color("--seg-past")],
       "line-opacity": ascii ? 1 : ["case", isOpen, 1, 0.65],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 10, ["case", isOpen, 8, 3.5], 13, ["case", isOpen, 10, 4], 16, ["case", isOpen, 14, 6]],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 10, ["case", isOpen, 5, 3], 13, ["case", isOpen, 6, 3.5], 16, ["case", isOpen, 8, 5]],
     },
   }, under);
   // Which way to ride: ">" marks along the open segment. Coordinates run start to finish.
@@ -127,7 +128,7 @@ map.on("load", () => {
       "symbol-spacing": 56,
       "text-field": ">",
       "text-font": ["Roboto Mono Bold", "Roboto Mono"],
-      "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 11, 16, 18],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 9, 16, 13],
       "text-offset": [0, -0.11], // ">" sits low in the font; this centres it
       "text-keep-upright": false,
       "text-allow-overlap": true,
@@ -151,13 +152,15 @@ map.on("load", () => {
     map.on("click", id, (e) => {
       // Prefer the open segment if lines overlap.
       const f = e.features.find((x) => x.properties.status === "open") ?? e.features[0];
-      openPopup(f, e.lngLat);
+      zoomTo(segments.features.find((x) => x.properties.id === f.properties.id));
     });
   }
 
   renderEnds();
   map.on("zoom", placeEnds);
-  renderStatus();
+  const film = params.get("riders") === "film";
+  const riders = startRiders(map, () => openSegment, { film, color: color("--seg-open") });
+  if (film) Object.assign(window, { map, riders });
   // Flip open -> closed at Saturday 11:59 PM without a reload.
   setInterval(refresh, 60_000);
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refresh());
@@ -166,12 +169,12 @@ map.on("load", () => {
 function refresh() {
   map.getSource("segments")?.setData(withStatus());
   renderEnds();
-  renderStatus();
 }
 
 // --- start and finish markers ----------------------------------------------
 // Open segments only. Labels sit away from the line, and hide when zoomed out (see .seg-end in map.css).
 let ends = [];
+let openSegment; // the riders follow this one
 
 function endMarker(kind, label, lngLat) {
   const node = el("div", { class: `seg-end ${kind}` }, el("span", { class: "node" }), el("span", { class: "tag" }, label));
@@ -180,7 +183,9 @@ function endMarker(kind, label, lngLat) {
 
 function renderEnds() {
   for (const { all } of ends) for (const e of all) e.marker.remove();
-  ends = withStatus().features.filter((f) => f.properties.status === "open").map((f) => {
+  const open = withStatus().features.filter((f) => f.properties.status === "open");
+  openSegment = open[0];
+  ends = open.map((f) => {
     const line = f.geometry.coordinates;
     const [first, last] = [line[0], line.at(-1)];
     const gap = new maplibregl.LngLat(...first).distanceTo(new maplibregl.LngLat(...last));
@@ -217,75 +222,19 @@ function placeEnds() {
   }
 }
 
-// --- popup ----------------------------------------------------------------
-let popup;
+// --- helpers --------------------------------------------------------------
+/** Clicking a segment zooms to it. */
+function zoomTo(segment) {
+  const coords = segment.geometry.coordinates;
+  const bounds = coords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
+  const { clientWidth, clientHeight } = map.getCanvas();
+  const x = Math.min(110, clientWidth * 0.23), y = Math.min(80, clientHeight * 0.2); // room for the START / END labels
+  map.fitBounds(bounds, { padding: { top: y, bottom: y, left: x, right: x }, maxZoom: 15.5 });
+}
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-  node.append(...children); // strings become text nodes: no HTML injection from segment names
+  node.append(...children); // strings become text nodes, never HTML
   return node;
-}
-
-function popupContent(p) {
-  const open = p.status === "open";
-  return el("div", { class: "seg-popup" },
-    el("h2", {}, p.name),
-    el("p", { class: "meta" }, `Week ${p.week} · ${Number(p.length_km).toFixed(1)} km`),
-    el("p", { class: `state ${open ? "open" : "closed"}` },
-      open ? `Race open until ${formatRaceTime(p.closes)}` : `Closed ${formatRaceTime(p.closes)}`),
-    el("a", { class: "strava-link", href: p.strava_url, target: "_blank", rel: "noopener" }, "View on Strava"),
-    stravaAttribution(),
-  );
-}
-
-// Strava API Brand Guidelines (developers.strava.com/guidelines, last revised 2025-09-29):
-//  - interoperability must be referred to as "Powered by Strava" (official logo, unmodified)
-//  - the logo must not be more prominent than our own name/logo
-//  - links back to Strava data must read "View on Strava", styled bold/underline/#FC5200
-function stravaAttribution() {
-  return el("p", { class: "strava-attr" },
-    el("img", { src: "assets/strava/powered-by-strava-orange.svg", alt: "Powered by Strava", width: "138", height: "14" }));
-}
-
-function openPopup(feature, lngLat, options = {}) {
-  popup?.remove();
-  popup = new maplibregl.Popup({ maxWidth: "280px", focusAfterOpen: false, ...options })
-    .setLngLat(lngLat)
-    .setDOMContent(popupContent(feature.properties))
-    .addTo(map);
-}
-
-// --- status banner --------------------------------------------------------
-const statusEl = document.getElementById("status");
-
-function renderStatus() {
-  const open = withStatus().features.find((f) => f.properties.status === "open");
-  statusEl.hidden = false;
-  statusEl.replaceChildren();
-  if (open) {
-    const p = open.properties;
-    statusEl.dataset.state = "open";
-    statusEl.append(el("span", { class: "dot", "aria-hidden": "true" }),
-      `Week ${p.week} is open · closes ${formatRaceTime(p.closes)}`);
-    statusEl.onclick = () => {
-      const coords = open.geometry.coordinates;
-      const bounds = coords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
-      const { clientWidth, clientHeight } = map.getCanvas();
-      const side = Math.min(110, clientWidth * 0.23); // room for the START / FINISH labels
-      const bottom = Math.min(240, clientHeight * 0.4); // room for the popup, which hangs below the segment
-      map.fitBounds(bounds, { padding: { top: Math.min(120, clientHeight * 0.3), bottom, left: side, right: side }, maxZoom: 15 });
-      const south = coords.reduce((a, c) => (c[1] < a[1] ? c : a));
-      map.once("moveend", () => {
-        // Keep the popup on screen when that point is near the left or right edge.
-        const { x } = map.project(south);
-        const anchor = x < 150 ? "top-left" : x > clientWidth - 150 ? "top-right" : "top";
-        openPopup(open, { lng: south[0], lat: south[1] }, { anchor, offset: 14 });
-      });
-    };
-  } else {
-    statusEl.dataset.state = "none";
-    statusEl.textContent = `No race open right now · next segment drops ${nextDropLabel(now())} at 11:59 PM`;
-    statusEl.onclick = null;
-  }
 }

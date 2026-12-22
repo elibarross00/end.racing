@@ -100,11 +100,12 @@ To refresh the base map (rarely needed), pick a current build from <https://maps
 ## Restyling (brand pass, after BR-03)
 
 - **Base map:** open `map/style.json` in [Maputnik](https://maplibre.org/maputnik/). Its paths are relative, so set the source to your local server's `pmtiles` URL while editing. `npm run style` regenerates the default and overwrites `style.json`.
+- **Pretend riders:** `map/riders.js` animates them on the open segment once you zoom in. They're decorative, not real data. Number, speed and trail are at the top of that file.
 - **ASCII texture:** `map/ascii.js` redraws the base map as grey characters. Shades are the `--ascii-*` variables in `map/map.css`; character size (`DOT_PITCH`), the characters (`GLYPHS`) and road widths are at the top of `ascii.js`. While it's on, colours and line widths in `style.json` are ignored, but its layers, filters and label placement still apply. Add `?plain` to the address to see the map without it.
-- **Segments, banner, start/finish markers and popup:** the colour variables at the top of `map/map.css`. Marker shapes are the `.seg-end` rules there; the END marker is `map/assets/end-logo.png`. With the ASCII texture on, segments are drawn as dots by `ascii.js`. Direction arrows and line widths are in `map/map.js`. Coordinates must run from start to finish, because the arrows and markers follow that order.
+- **Segments and start/finish markers:** the colour variables at the top of `map/map.css`. Marker shapes are the `.seg-end` rules there; the END marker is `map/assets/end-logo.png`. With the ASCII texture on, segments are drawn as dots by `ascii.js`. Direction arrows and line widths are in `map/map.js`. Coordinates must run from start to finish, because the arrows and markers follow that order.
 
 ## Attribution
 
 These are required and must stay visible:
 - **© OpenStreetMap contributors** (ODbL) and Protomaps, in the map's attribution control.
-- **Powered by Strava** logo in each segment popup, with links reading **"View on Strava"**. Both follow Strava's [API Brand Guidelines](https://developers.strava.com/guidelines/), last revised 2025-09-29.
+- **Segments: Powered by Strava**, in the map's attribution control. Before a line pulled from Strava goes live, the page also needs a **"View on Strava"** link to that segment (`strava_url` in the data) and the official logo (`map/assets/strava/`). Both follow Strava's [API Brand Guidelines](https://developers.strava.com/guidelines/), last revised 2025-09-29.
