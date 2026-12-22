@@ -41,27 +41,28 @@ body { font-family: var(--font); color: var(--ink); background: var(--paper); }
 /* Pretend riders (riders.js): above the map, under the markers. */
 .riders { position: absolute; inset: 0; pointer-events: none; }
 
-/* Start and finish markers. Clicks pass through to the segment underneath. */
-.seg-end { pointer-events: none; width: 18px; height: 18px; z-index: 1; }
-.seg-end .node {
-  position: absolute; inset: 0; background: var(--paper);
-  border: 4px solid var(--ink); border-radius: 50%; outline: 2px solid var(--paper);
+/* Start and finish emblems. Clicks pass through to the segment underneath. */
+.seg-end { pointer-events: none; z-index: 1; font-family: var(--font); font-weight: 700; }
+.seg-end.start { width: 44px; }
+.seg-end.start svg { display: block; width: 100%; height: auto; overflow: visible; }
+.seg-end.start path { fill: var(--paper); stroke: var(--ink); stroke-width: 17; stroke-linejoin: miter; }
+.seg-end.start text { fill: var(--ink); font: 700 146px var(--font); }
+/* The "e" is centred on the finish. "nd" hangs off its right side. */
+.seg-end.finish { width: 28px; height: 28px; color: var(--seg-open); }
+.seg-end.finish img { display: block; width: 100%; height: 100%; }
+.seg-end.finish span {
+  position: absolute; left: 100%; top: 1px; margin-left: 1px;
+  font-size: 24px; line-height: 26px; letter-spacing: 0;
+  -webkit-text-stroke: 4px var(--paper); paint-order: stroke fill;
 }
-/* Finish: the End Racing "e". */
-.seg-end.finish { width: 30px; height: 30px; }
-.seg-end.finish .node { border: 0; background: url("assets/end-logo.png") center / contain no-repeat; }
-.seg-end.finish .tag { background: var(--seg-open); }
-.seg-end .tag {
-  position: absolute; top: 50%; left: calc(100% + 7px); transform: translateY(-50%);
-  padding: 3px 7px; background: var(--ink); color: var(--paper); outline: 2px solid var(--paper);
-  font: 700 12px/1.2 var(--font); letter-spacing: .08em; white-space: nowrap;
-}
-.seg-end.left .tag { left: auto; right: calc(100% + 7px); }
-/* A loop has one label, centred above. */
-.seg-end.start.finish .tag { inset: auto auto calc(100% + 7px) 50%; transform: translateX(-50%); }
-.seg-end.small { width: 10px; height: 10px; }
-.seg-end.small .node { border-width: 2px; }
-.seg-end.small.finish { width: 16px; height: 16px; }
-.seg-end.small .tag { display: none; }
+/* The line comes in from the right: the whole word moves left, so it ends at the finish. */
+.seg-end.finish.left img, .seg-end.finish.left span { translate: -48px 0; }
+/* Start and finish in the same place: "end" sits under the arch. */
+.seg-end.finish.below img, .seg-end.finish.below span { translate: -15px 21px; }
+.seg-end.start.small { width: 18px; }
+.seg-end.start.small path { stroke-width: 40; }
+.seg-end.small text, .seg-end.small span { display: none; }
+.seg-end.finish.small { width: 16px; height: 16px; }
+.seg-end.finish.small img { translate: none; }
 
 .noscript { padding: 80px 16px; text-align: center; }

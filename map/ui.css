@@ -47,18 +47,20 @@ body { background: #000; }
 .nav a {
   /* Padding makes the whole row clickable; the highlight only fills the text box inside it. */
   display: block; padding: calc(2.5 * var(--k)) 0; line-height: 1.22;
-  color: var(--navy); background: var(--cream) content-box; text-decoration: none;
+  text-decoration: none;
 }
+.nav span { display: block; color: var(--navy); background: var(--cream); }
 /* Colours flip instantly, like picking an item in a game menu: no transition on purpose. */
-.nav a:active, .nav a:focus-visible { color: var(--cream); background-color: var(--navy); }
-.nav a:focus-visible { outline: 2px solid var(--cream); outline-offset: -1px; }
+.nav a:hover span, .nav a:active span, .nav a:focus-visible span {
+  color: var(--cream); background: var(--navy);
+}
+.nav a:focus-visible { outline: 0; }
 /* Touch screens: a little more room between rows, for fingers. */
 @media (pointer: coarse) {
   .nav::before { top: calc(-190 * var(--k)); }
   .nav ul { padding-top: calc(9 * var(--k)); }
   .nav a { padding-block: calc(4.1 * var(--k)); }
 }
-@media (hover: hover) { .nav a:hover { color: var(--cream); background-color: var(--navy); } }
 
 /* --- city title ------------------------------------------------------------ */
 .city {
@@ -128,7 +130,7 @@ body { background: #000; }
 .roller.open .tab::before { content: ">"; color: var(--cream); background: var(--navy); }
 .tab:active::before { color: var(--cream); background: var(--navy); }
 .tab:focus-visible { outline: 2px solid var(--navy); }
-@media (hover: hover) {
+@media (any-hover: hover) {
   .roller:not(.open) .tab:hover::before, .roller:not(.open) .wheel:hover ~ .tab::before { color: var(--cream); background: var(--navy); }
   .roller.open .tab:hover::before { color: var(--navy); background: var(--cream); }
 }
@@ -146,17 +148,10 @@ body { background: #000; }
 }
 .roller:not(.open) .note { display: none; }
 
-/* --- map buttons and credits: moved inside the frame ----------------------- */
-/* Touch screens pinch to zoom, so only the locate button stays. It would run into the ball otherwise. */
+/* --- map buttons and credits: bottom left, inside the frame, where nothing slides over them --- */
+/* Touch screens pinch to zoom, so only the locate button stays. */
 @media (pointer: coarse) { #stage .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) { display: none; } }
-#stage .maplibregl-ctrl-bottom-right { right: 3cqmin; bottom: 2cqmin; }
+#stage .maplibregl-ctrl-bottom-left { left: 2.4cqmin; bottom: 2cqmin; }
 @container (orientation: portrait) {
-  #stage .maplibregl-ctrl-bottom-right { right: 2.8cqmin; bottom: 3cqmin; }
-}
-/* Step aside while the roller is open. */
-#stage .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { transition: transform .38s; }
-#stage:has(.roller.open) .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { transform: translateX(calc(-190 * clamp(0.95px, 100cqmin / 850, 1.6px))); }
-@container (max-height: 620px) and (orientation: landscape) {
-  #stage:has(.roller.open) .maplibregl-ctrl-bottom-right { right: calc(3cqmin + 160px); }
-  #stage:has(.roller.open) .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { transform: none; }
+  #stage .maplibregl-ctrl-bottom-left { left: 1.8cqmin; bottom: 3cqmin; }
 }

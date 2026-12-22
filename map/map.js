@@ -56,16 +56,17 @@ const map = new maplibregl.Map({
   minZoom: 9,
   maxZoom: 18,
   maxBounds: MAX_BOUNDS,
-  attributionControl: { compact: true },
+  attributionControl: false, // added below, bottom left
   dragRotate: false,
   pitchWithRotate: false,
 });
 if (ascii) map.on("style.load", () => addAsciiTexture(map, asciiColors));
 map.touchZoomRotate.disableRotation();
-map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
 map.addControl(
   new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }),
-  "bottom-right",
+  "bottom-left",
 );
 
 // --- segments --------------------------------------------------------------
@@ -193,14 +194,25 @@ function refresh() {
   renderEnds();
 }
 
-// --- start and finish markers ----------------------------------------------
-// Open segments only. Labels sit away from the line, and hide when zoomed out (see .seg-end in map.css).
+// --- start and finish emblems -----------------------------------------------
+// On the picked segment. START is a race arch standing over the line; END is the logo's "e" on the
+// finish, spelling "end". Zoomed out they shrink to a plain arch and the "e" (.seg-end in map.css).
 let ends = [];
 let liveSegment, pickedSegment; // the riders follow the live one
 
-function endMarker(kind, label, lngLat) {
-  const node = el("div", { class: `seg-end ${kind}` }, el("span", { class: "node" }), el("span", { class: "tag" }, label));
-  return { node, lngLat, marker: new maplibregl.Marker({ element: node }).setLngLat(lngLat).addTo(map) };
+const EMBLEMS = {
+  start: `<svg viewBox="0 0 516 361" role="img" aria-label="Start">
+    <path d="M0 361V94L94 0H423L516 94V361H439V195H84V361Z"/>
+    <text x="258" y="163" text-anchor="middle">start</text></svg>`,
+  finish: `<img src="assets/end-logo.png" alt="End"><span aria-hidden="true">nd</span>`,
+};
+
+function endMarker(kind, lngLat) {
+  const node = el("div", { class: `seg-end ${kind}` });
+  node.innerHTML = EMBLEMS[kind]; // fixed markup from above, never segment data
+  // The arch stands on the start point; the "e" sits on the finish.
+  const marker = new maplibregl.Marker({ element: node, anchor: kind === "start" ? "bottom" : "center" });
+  return { node, kind, marker: marker.setLngLat(lngLat).addTo(map) };
 }
 
 function renderEnds() {
@@ -210,38 +222,29 @@ function renderEnds() {
   pickedSegment = features.find((f) => f.properties.id === pickedId);
   ends = [pickedSegment].filter(Boolean).map((f) => {
     const line = f.geometry.coordinates;
-    const [first, last] = [line[0], line.at(-1)];
-    const gap = new maplibregl.LngLat(...first).distanceTo(new maplibregl.LngLat(...last));
-    if (gap < 25) return { line, all: [endMarker("start finish", "START / END", first)] };
-    return { line, all: [endMarker("start", "START", first), endMarker("finish", "END", last)] };
+    return { line, all: [endMarker("start", line[0]), endMarker("finish", line.at(-1))] };
   });
   placeEnds();
 }
 
-/** Puts each label on the side the line isn't: behind the start, beyond the finish. */
+/** Keeps "end" readable: off the line, and out from under the arch on loops. */
 function placeEnds() {
   const zoom = map.getZoom();
   for (const { line, all } of ends) {
     const px = line.map((c) => map.project(c));
-    // Average x of the nearest stretch of line, compared with the end itself.
-    const lineIsRight = (from, step) => {
-      let sum = 0, n = 0;
-      for (let i = from; px[i] && Math.hypot(px[i].x - px[from].x, px[i].y - px[from].y) < 90; i += step) { sum += px[i].x; n++; }
-      const next = px[from + step * n];
-      if (next) { sum += next.x; n++; }
-      return sum / n > px[from].x;
-    };
-    const left = [lineIsRight(0, 1), lineIsRight(px.length - 1, -1)];
     const [a, b] = [px[0], px.at(-1)];
-    // Start and finish close together: one label each side.
-    if (all.length === 2 && left[0] === left[1] && Math.abs(a.y - b.y) < 28 && Math.abs(a.x - b.x) < 100) {
-      left[0] = a.x <= b.x;
-      left[1] = !left[0];
+    // Which side is the last stretch of line on? Average x of the points near the finish.
+    let sum = 0, n = 0, i = px.length - 1;
+    for (; px[i] && Math.hypot(px[i].x - b.x, px[i].y - b.y) < 90; i--) { sum += px[i].x; n++; }
+    if (px[i]) { sum += px[i].x; n++; }
+    const lineIsRight = sum / n > b.x + 12;
+    const loop = Math.abs(a.x - b.x) < 80 && b.y - a.y < 25 && a.y - b.y < 75;
+    for (const { node, kind } of all) {
+      node.classList.toggle("small", zoom < 12);
+      if (kind !== "finish") continue;
+      node.classList.toggle("below", loop);
+      node.classList.toggle("left", !loop && lineIsRight);
     }
-    all.forEach((e, i) => {
-      e.node.classList.toggle("left", left[i]);
-      e.node.classList.toggle("small", zoom < 12);
-    });
   }
 }
 
@@ -273,7 +276,7 @@ function zoomTo(segment) {
     padding: {
       top: Math.min(150, clientHeight * 0.25),
       bottom: Math.min(80, clientHeight * 0.2),
-      left: phone ? 92 : Math.min(short * 0.03 + 90, clientWidth * 0.25),
+      left: phone ? 88 : Math.min(short * 0.03 + 135, clientWidth * 0.25),
       right: rollerOpen
         ? 190 * Math.min(1.6, Math.max(0.95, short / 850)) + (phone ? 10 : 85)
         : Math.min(short * 0.08 + 85, clientWidth * 0.28),
