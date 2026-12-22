@@ -16,8 +16,13 @@
   <div id="stage">
     <main id="map" aria-label="Map of Toronto showing End Racing segments"></main>
 
-    <!-- Placeholder: the scroller goes here. -->
-    <div class="ball" id="scroller" aria-hidden="true"></div>
+    <!-- Segment roller (roller.js): a small ball that slides out into a list you can roll through. -->
+    <div class="roller" id="roller">
+      <div class="wheel"></div>
+      <div class="list" id="roller-list" role="listbox" tabindex="-1" aria-label="Race segments"></div>
+      <button class="tab" type="button" aria-expanded="false" aria-controls="roller-list" aria-label="Show segments"></button>
+      <p class="note" hidden>sample segments</p>
+    </div>
 
     <div class="frame" aria-hidden="true"></div>
 

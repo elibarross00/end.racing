@@ -5,6 +5,7 @@ import * as maplibregl from "./vendor/maplibre-gl.mjs";
 import { segmentStatus } from "./race-time.js";
 import { asciiStyle, asciiSupported, addAsciiTexture, SEGMENT_CODES } from "./ascii.js";
 import { startRiders } from "./riders.js";
+import { startRoller } from "./roller.js";
 
 const TORONTO_CENTER = [-79.38, 43.7];
 // The pmtiles extract bbox. Any larger and very wide screens show a blank strip where the data ends.
@@ -69,24 +70,37 @@ map.addControl(
 
 // --- segments --------------------------------------------------------------
 const segments = await (await fetch("../data/segments.geojson")).json();
+// Until there's a real race, the roller shows made-up sample segments, labelled as samples.
+// (Samples have strava_id 0 in segments.geojson. One real race is enough to hide them all.)
+const isSample = (f) => f.properties.strava_id === 0;
+const sample = segments.features.every(isSample);
+if (!sample) segments.features = segments.features.filter((f) => !isSample(f));
 
-/** Copy of the data with a computed `status` on each feature. Upcoming/invalid ones are dropped. */
+// The one drawn in full: navy line, START, END and riders. This week's race until another is picked.
+let activeId = null;
+
+/** Copy of the data with a computed `status` and `active` on each feature. Upcoming/invalid ones are dropped. */
 function withStatus() {
   const t = now();
   const features = [];
   for (const f of segments.features) {
+    if (isSample(f)) { // samples only show while they're picked
+      if (f.properties.id === activeId) features.push({ ...f, properties: { ...f.properties, status: "sample", active: true } });
+      continue;
+    }
     const status = segmentStatus(f.properties, t);
     if (status === "upcoming" || status === "invalid") {
       // Defence in depth only: the real rule is that such features are never shipped (brief 4.2).
       console.warn(`Segment ${f.properties.id} is ${status}; not drawn.`);
       continue;
     }
-    features.push({ ...f, properties: { ...f.properties, status } });
+    features.push({ ...f, properties: { ...f.properties, status, active: f.properties.id === activeId } });
   }
   return { type: "FeatureCollection", features };
 }
 
-const isOpen = ["==", ["get", "status"], "open"];
+const isActive = ["==", ["get", "active"], true];
+activeId = withStatus().features.find((f) => f.properties.status === "open")?.properties.id ?? null;
 
 map.on("load", () => {
   map.addSource("segments", { type: "geojson", data: withStatus(), attribution: "Segments: Powered by Strava" });
@@ -99,21 +113,21 @@ map.on("load", () => {
     id: "segments-casing",
     type: "line",
     source: "segments",
-    layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["case", isOpen, 1, 0] },
+    layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["case", isActive, 1, 0] },
     paint: {
       "line-color": ascii ? "#000000" : color("--seg-casing"),
-      "line-width": ["interpolate", ["linear"], ["zoom"], 10, ["case", isOpen, 9, 6], 13, ["case", isOpen, 11, 7], 16, ["case", isOpen, 14, 9]],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 10, ["case", isActive, 9, 6], 13, ["case", isActive, 11, 7], 16, ["case", isActive, 14, 9]],
     },
   }, under);
   map.addLayer({
     id: "segments-line",
     type: "line",
     source: "segments",
-    layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["case", isOpen, 1, 0] },
+    layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["case", isActive, 1, 0] },
     paint: {
-      "line-color": ascii ? ["case", isOpen, SEGMENT_CODES.open, SEGMENT_CODES.past] : ["case", isOpen, color("--seg-open"), color("--seg-past")],
-      "line-opacity": ascii ? 1 : ["case", isOpen, 1, 0.65],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 10, ["case", isOpen, 5, 3], 13, ["case", isOpen, 6, 3.5], 16, ["case", isOpen, 8, 5]],
+      "line-color": ascii ? ["case", isActive, SEGMENT_CODES.open, SEGMENT_CODES.past] : ["case", isActive, color("--seg-open"), color("--seg-past")],
+      "line-opacity": ascii ? 1 : ["case", isActive, 1, 0.65],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 10, ["case", isActive, 5, 3], 13, ["case", isActive, 6, 3.5], 16, ["case", isActive, 8, 5]],
     },
   }, under);
   // Which way to ride: ">" marks along the open segment. Coordinates run start to finish.
@@ -121,7 +135,7 @@ map.on("load", () => {
     id: "segments-direction",
     type: "symbol",
     source: "segments",
-    filter: isOpen,
+    filter: isActive,
     minzoom: 12.5,
     layout: {
       "symbol-placement": "line",
@@ -150,17 +164,27 @@ map.on("load", () => {
     map.on("mouseenter", id, () => (map.getCanvas().style.cursor = "pointer"));
     map.on("mouseleave", id, () => (map.getCanvas().style.cursor = ""));
     map.on("click", id, (e) => {
-      // Prefer the open segment if lines overlap.
+      // Prefer this week's race if lines overlap.
       const f = e.features.find((x) => x.properties.status === "open") ?? e.features[0];
-      zoomTo(segments.features.find((x) => x.properties.id === f.properties.id));
+      select(f.properties.id);
+      roller?.show(f.properties.id);
     });
   }
 
   renderEnds();
   map.on("zoom", placeEnds);
   const film = params.get("riders") === "film";
-  const riders = startRiders(map, () => openSegment, { film, color: color("--seg-open") });
+  const riders = startRiders(map, () => activeSegment, { film, color: color("--seg-open") });
   if (film) Object.assign(window, { map, riders });
+  const order = withStatus().features.map((f) => f.properties); // real segments that may be shown
+  const names = sample ? segments.features.map((f) => f.properties) : order.reverse(); // newest race first
+  roller = startRoller(document.getElementById("roller"), names.map((p) => ({ id: p.id, name: p.name, detail: detail(p) })), {
+    selected: activeId, sample, onPick: select,
+    onToggle: (open) => { rollerOpen = open; if (!open && activeSegment) zoomSoon(); },
+  });
+  // Clicking the map puts the roller away.
+  map.on("click", (e) => { if (!map.queryRenderedFeatures(e.point, { layers: ["segments-hit"] }).length) roller?.close(); });
+
   // Flip open -> closed at Saturday 11:59 PM without a reload.
   setInterval(refresh, 60_000);
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refresh());
@@ -174,7 +198,7 @@ function refresh() {
 // --- start and finish markers ----------------------------------------------
 // Open segments only. Labels sit away from the line, and hide when zoomed out (see .seg-end in map.css).
 let ends = [];
-let openSegment; // the riders follow this one
+let activeSegment; // the riders follow this one
 
 function endMarker(kind, label, lngLat) {
   const node = el("div", { class: `seg-end ${kind}` }, el("span", { class: "node" }), el("span", { class: "tag" }, label));
@@ -183,9 +207,9 @@ function endMarker(kind, label, lngLat) {
 
 function renderEnds() {
   for (const { all } of ends) for (const e of all) e.marker.remove();
-  const open = withStatus().features.filter((f) => f.properties.status === "open");
-  openSegment = open[0];
-  ends = open.map((f) => {
+  const active = withStatus().features.filter((f) => f.properties.active);
+  activeSegment = active[0];
+  ends = active.map((f) => {
     const line = f.geometry.coordinates;
     const [first, last] = [line[0], line.at(-1)];
     const gap = new maplibregl.LngLat(...first).distanceTo(new maplibregl.LngLat(...last));
@@ -222,20 +246,38 @@ function placeEnds() {
   }
 }
 
-// --- helpers --------------------------------------------------------------
-/** Clicking a segment zooms to it. */
+// --- picking a segment ------------------------------------------------------
+let roller, rollerOpen = false, zoomTimer;
+
+/** Second line in the roller. */
+const detail = (p) => `${Number(p.length_km).toFixed(1)} km`;
+
+/** Draws a segment in full and zooms to it. */
+function select(id) {
+  if (id !== activeId) { activeId = id; refresh(); }
+  zoomSoon();
+}
+// Waits for the roller to settle, so the map doesn't chase every name that rolls past.
+function zoomSoon() {
+  clearTimeout(zoomTimer);
+  zoomTimer = setTimeout(() => activeSegment && zoomTo(activeSegment), 220);
+}
+
 function zoomTo(segment) {
   const coords = segment.geometry.coordinates;
   const bounds = coords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
   const { clientWidth, clientHeight } = map.getCanvas();
-  // Keep the segment and its START / END labels clear of the nav, the frame and the ball.
+  // Keep the segment and its START / END labels clear of the nav, the frame and the roller.
+  const phone = clientWidth < 560;
   const short = Math.min(clientWidth, clientHeight);
   map.fitBounds(bounds, {
     padding: {
       top: Math.min(150, clientHeight * 0.25),
       bottom: Math.min(80, clientHeight * 0.2),
-      left: Math.min(short * 0.03 + 90, clientWidth * 0.25),
-      right: Math.min(short * 0.17 + 95, clientWidth * 0.35),
+      left: phone ? 92 : Math.min(short * 0.03 + 90, clientWidth * 0.25),
+      right: rollerOpen
+        ? 190 * Math.min(1.6, Math.max(0.95, short / 850)) + (phone ? 10 : 85)
+        : Math.min(short * 0.08 + 85, clientWidth * 0.28),
     },
     maxZoom: 15.5,
   });

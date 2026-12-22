@@ -78,12 +78,73 @@ body { background: #000; }
   .city h1 { letter-spacing: .5em; margin-right: -0.5em; }
 }
 
-/* --- the ball on the right edge (scroller placeholder) --------------------- */
-.ball {
-  position: absolute; border-radius: 50%; background: var(--navy); pointer-events: none;
-  width: calc(349 * var(--m)); height: calc(349 * var(--m));
-  right: calc(-236 * var(--m)); top: 49.3%; transform: translateY(-50%);
+/* --- segment roller on the right edge ---------------------------------------
+   Everything hangs off a point on the inside edge of the frame. --u is one pixel of the prototype,
+   where the screen was 850px tall. Closed, the wheel is shrunk to a small solid ball; opening it
+   grows it out to the left and lets the map show through. */
+.roller {
+  --u: clamp(0.95px, 100cqmin / 850, 1.6px);
+  --see-through: .85;
+  position: absolute; right: 2.8cqmin; top: 49.3%; width: 0; height: 0;
+  color: var(--cream); font: 700 calc(13 * var(--u))/1.3 var(--font);
 }
+.wheel {
+  position: absolute; width: calc(680 * var(--u)); height: calc(680 * var(--u));
+  left: calc(-150 * var(--u)); top: calc(-340 * var(--u));
+  border-radius: 50%; background: var(--navy); cursor: pointer; touch-action: none;
+  transform-origin: calc(150 * var(--u)) 50%; transform: scale(.25);
+  transition: transform .38s cubic-bezier(.2, .8, .2, 1), opacity .38s;
+}
+.roller.open .wheel { transform: none; opacity: var(--see-through); cursor: ns-resize; }
+
+.list { position: absolute; inset: 0; outline: 0; visibility: hidden; opacity: 0; transition: opacity .12s, visibility 0s .12s; }
+.roller.open .list { visibility: visible; opacity: 1; transition: opacity .2s .18s; }
+.seg {
+  position: absolute; left: 0; top: 0; height: 0; white-space: nowrap;
+  cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.seg b, .seg i { position: absolute; left: 0; font-style: normal; }
+.seg b {
+  padding: calc(6 * var(--u)) 0; transform: translateY(-50%); transform-origin: 0 50%;
+  max-width: calc(114 * var(--u)); overflow: hidden; text-overflow: ellipsis;
+}
+.seg i { top: calc(12 * var(--u)); font-size: calc(12 * var(--u)); font-weight: 500; white-space: pre; opacity: 0; }
+.seg.on i { opacity: .75; transition: opacity .2s .08s; }
+.roller:has(.list:focus-visible) .wheel { box-shadow: inset 0 0 0 calc(3 * var(--u)) var(--cream); }
+
+/* The "<" tab: same cream box and colour flip as the nav. Rides on the rim of the wheel. */
+.tab {
+  position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; cursor: pointer;
+  width: calc(44 * var(--u)); height: calc(76 * var(--u));
+  transform: translate(calc(-42 * var(--u)), -50%);
+  transition: transform .38s cubic-bezier(.2, .8, .2, 1);
+}
+.roller.open .tab { transform: translate(calc(-186 * var(--u)), -50%); }
+.tab::before {
+  content: "<"; display: inline-block; padding: 0 calc(5 * var(--u));
+  color: var(--navy); background: var(--cream);
+  font: 700 calc(19 * var(--u))/1.25 var(--font);
+}
+.roller.open .tab::before { content: ">"; color: var(--cream); background: var(--navy); }
+.tab:active::before { color: var(--cream); background: var(--navy); }
+.tab:focus-visible { outline: 2px solid var(--navy); }
+@media (hover: hover) {
+  .roller:not(.open) .tab:hover::before, .roller:not(.open) .wheel:hover ~ .tab::before { color: var(--cream); background: var(--navy); }
+  .roller.open .tab:hover::before { color: var(--navy); background: var(--cream); }
+}
+/* Until it's first opened, the "<" blinks like a game cursor. */
+@media (prefers-reduced-motion: no-preference) {
+  .roller.fresh .tab::before { animation: cursor 1.2s steps(1) infinite; }
+  .roller.fresh .tab:hover::before { animation: none; }
+}
+@keyframes cursor { 0%, 100% { translate: 0; } 50% { translate: calc(-4 * var(--u)); } }
+@media (prefers-reduced-motion: reduce) { .roller * { transition: none !important; } }
+
+.note {
+  position: absolute; right: calc(8 * var(--u)); top: calc(150 * var(--u)); margin: 0; padding: 0 4px;
+  color: var(--navy); background: var(--cream); font-size: calc(11 * var(--u)); font-weight: 500; white-space: nowrap;
+}
+.roller:not(.open) .note { display: none; }
 
 /* --- map buttons and credits: moved inside the frame ----------------------- */
 /* Touch screens pinch to zoom, so only the locate button stays. It would run into the ball otherwise. */
@@ -91,4 +152,11 @@ body { background: #000; }
 #stage .maplibregl-ctrl-bottom-right { right: 3cqmin; bottom: 2cqmin; }
 @container (orientation: portrait) {
   #stage .maplibregl-ctrl-bottom-right { right: 2.8cqmin; bottom: 3cqmin; }
+}
+/* Step aside while the roller is open. */
+#stage .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { transition: transform .38s; }
+#stage:has(.roller.open) .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { transform: translateX(calc(-190 * clamp(0.95px, 100cqmin / 850, 1.6px))); }
+@container (max-height: 620px) and (orientation: landscape) {
+  #stage:has(.roller.open) .maplibregl-ctrl-bottom-right { right: calc(3cqmin + 160px); }
+  #stage:has(.roller.open) .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { transform: none; }
 }
